@@ -1,0 +1,19 @@
+{
+  "best_model": "naive_bayes",
+  "results": {
+    "naive_bayes": {
+      "accuracy": 1.0,
+      "f1": 1.0
+    },
+    "logistic_regression": {
+      "accuracy": 1.0,
+      "f1": 1.0
+    },
+    "linear_svm": {
+      "accuracy": 1.0,
+      "f1": 1.0
+    }
+  },
+  "train_size": 320,
+  "test_size": 80
+}
