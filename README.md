@@ -122,7 +122,9 @@ The TF-IDF model above is the **baseline**. v2 fine-tunes **DistilBERT** on real
 
 ![Live demo](docs/screenshots/demo-negative.jpg)
 
-![Grafana dashboard](docs/screenshots/grafana-dashboard.jpg)
+![Response analysis](docs/screenshots/response_analysis.png)
+
+![Grafana dashboard](docs/screenshots/grafana_dashboard.png)
 
 Full analysis, error cases and more screenshots: [docs/RESULTS.md](docs/RESULTS.md).
 Live demo: https://sankul-dev.github.io/amazon-reviews-sentiment/

@@ -1,0 +1,202 @@
+[
+  {
+    "category": "clear",
+    "expected": "positive",
+    "predicted": "positive",
+    "confidence": 0.9852,
+    "correct": true,
+    "model_ms": 81.69,
+    "round_trip_ms": 96.5,
+    "text": "Excellent quality, works perfectly and arrived two days early."
+  },
+  {
+    "category": "clear",
+    "expected": "positive",
+    "predicted": "positive",
+    "confidence": 0.9914,
+    "correct": true,
+    "model_ms": 17.78,
+    "round_trip_ms": 40.1,
+    "text": "Best headphones I have owned. The sound is rich and the battery lasts all week."
+  },
+  {
+    "category": "clear",
+    "expected": "negative",
+    "predicted": "negative",
+    "confidence": 0.9957,
+    "correct": true,
+    "model_ms": 9.81,
+    "round_trip_ms": 24.4,
+    "text": "Stopped working after two days. Complete waste of money."
+  },
+  {
+    "category": "clear",
+    "expected": "negative",
+    "predicted": "negative",
+    "confidence": 0.9941,
+    "correct": true,
+    "model_ms": 13.01,
+    "round_trip_ms": 36.5,
+    "text": "Arrived broken and customer support never replied to my emails."
+  },
+  {
+    "category": "negation",
+    "expected": "positive",
+    "predicted": "positive",
+    "confidence": 0.9821,
+    "correct": true,
+    "model_ms": 8.79,
+    "round_trip_ms": 25.7,
+    "text": "Not bad at all, does the job well."
+  },
+  {
+    "category": "negation",
+    "expected": "positive",
+    "predicted": "positive",
+    "confidence": 0.9904,
+    "correct": true,
+    "model_ms": 15.39,
+    "round_trip_ms": 29.9,
+    "text": "I can't complain, it is exactly what I needed."
+  },
+  {
+    "category": "negation",
+    "expected": "negative",
+    "predicted": "negative",
+    "confidence": 0.9954,
+    "correct": true,
+    "model_ms": 5.66,
+    "round_trip_ms": 22.9,
+    "text": "Not worth the price. I would not buy it again."
+  },
+  {
+    "category": "negation",
+    "expected": "negative",
+    "predicted": "negative",
+    "confidence": 0.9887,
+    "correct": true,
+    "model_ms": 10.84,
+    "round_trip_ms": 31.6,
+    "text": "It is not good, the strap broke within a week."
+  },
+  {
+    "category": "mixed",
+    "expected": "positive",
+    "predicted": "positive",
+    "confidence": 0.9842,
+    "correct": true,
+    "model_ms": 20.04,
+    "round_trip_ms": 37.4,
+    "text": "The setup was a bit confusing, but once running it works great and I love it."
+  },
+  {
+    "category": "mixed",
+    "expected": "negative",
+    "predicted": "negative",
+    "confidence": 0.9681,
+    "correct": true,
+    "model_ms": 17.31,
+    "round_trip_ms": 36.2,
+    "text": "Looks beautiful, but it overheats constantly and the battery dies in an hour."
+  },
+  {
+    "category": "mixed",
+    "expected": "negative",
+    "predicted": "negative",
+    "confidence": 0.9138,
+    "correct": true,
+    "model_ms": 13.11,
+    "round_trip_ms": 27.6,
+    "text": "Fast delivery and nice packaging, sadly the product itself is useless."
+  },
+  {
+    "category": "sarcasm",
+    "expected": "negative",
+    "predicted": "positive",
+    "confidence": 0.966,
+    "correct": false,
+    "model_ms": 14.9,
+    "round_trip_ms": 31.8,
+    "text": "Oh great, another charger that lasts exactly one day. Just what I wanted."
+  },
+  {
+    "category": "sarcasm",
+    "expected": "negative",
+    "predicted": "positive",
+    "confidence": 0.923,
+    "correct": false,
+    "model_ms": 14.75,
+    "round_trip_ms": 38.9,
+    "text": "Wow, five stars for teaching me patience while waiting for it to turn on."
+  },
+  {
+    "category": "short",
+    "expected": "positive",
+    "predicted": "positive",
+    "confidence": 0.988,
+    "correct": true,
+    "model_ms": 7.67,
+    "round_trip_ms": 20.1,
+    "text": "Love it!"
+  },
+  {
+    "category": "short",
+    "expected": "negative",
+    "predicted": "negative",
+    "confidence": 0.9926,
+    "correct": true,
+    "model_ms": 5.45,
+    "round_trip_ms": 19.2,
+    "text": "Junk."
+  },
+  {
+    "category": "short",
+    "expected": "positive",
+    "predicted": "positive",
+    "confidence": 0.985,
+    "correct": true,
+    "model_ms": 5.45,
+    "round_trip_ms": 24.1,
+    "text": "Worth every rupee."
+  },
+  {
+    "category": "domain",
+    "expected": "positive",
+    "predicted": "negative",
+    "confidence": 0.5227,
+    "correct": false,
+    "model_ms": 19.63,
+    "round_trip_ms": 32.9,
+    "text": "The kettle boils water in under two minutes and the auto shut-off works every time."
+  },
+  {
+    "category": "domain",
+    "expected": "negative",
+    "predicted": "negative",
+    "confidence": 0.9926,
+    "correct": true,
+    "model_ms": 15.18,
+    "round_trip_ms": 32.7,
+    "text": "The phone case cracked when it fell from the table, it offered zero protection."
+  },
+  {
+    "category": "comparison",
+    "expected": "negative",
+    "predicted": "negative",
+    "confidence": 0.6171,
+    "correct": true,
+    "model_ms": 10.36,
+    "round_trip_ms": 33.2,
+    "text": "My old cheap mouse was better than this expensive one."
+  },
+  {
+    "category": "comparison",
+    "expected": "positive",
+    "predicted": "positive",
+    "confidence": 0.9664,
+    "correct": true,
+    "model_ms": 21.73,
+    "round_trip_ms": 41.7,
+    "text": "Much better than the brand I used before, and half the price."
+  }
+]

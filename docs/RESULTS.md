@@ -16,7 +16,7 @@ Exported to int8 ONNX (67 MB): predictions match the PyTorch model on 100% of th
 
 ## 2. Behaviour on hand-written reviews
 
-20 reviews chosen to probe known weak spots, sent to the running API: **17/20 correct** ([full table](response_analysis.md)).
+20 reviews chosen to probe known weak spots, sent to the running API: **17/20 correct** ([full table](response_analysis.md), [raw JSON](response_analysis.json)).
 
 | Category | Correct | What it tells us |
 |---|---|---|
@@ -50,10 +50,18 @@ Prometheus scrapes `/metrics`; Grafana shows uptime, request rate, error rate, p
 | ![Demo: positive](screenshots/demo-positive.jpg) | ![Demo: negative](screenshots/demo-negative.jpg) |
 | Live demo, negation handled ("Not bad at all…" → positive 99%) | Live demo, mixed review → negative 97% |
 
-![Grafana dashboard under load](screenshots/grafana-dashboard.jpg)
+![API response analysis](screenshots/response_analysis.png)
 
-*Grafana during the 4 req/s load test: API up, ~590 requests/min, p95 23 ms, 0% errors.*
+*The 20 hand-written reviews, misses in red.*
 
-![Prometheus alert rules](screenshots/prometheus-alerts.jpg)
+![Grafana dashboard under load](screenshots/grafana_dashboard.png)
+
+*Grafana during the 4 req/s load test: API up, ~460 to 590 requests/min, p95 about 20 ms, 0% errors.*
+
+![Prometheus alert rules](screenshots/prometheus_alerts.png)
 
 *Prometheus: all five alert rules loaded and inactive.*
+
+![Prometheus scrape target](screenshots/prometheus_targets.png)
+
+*Prometheus: the API scrape target is UP.*
