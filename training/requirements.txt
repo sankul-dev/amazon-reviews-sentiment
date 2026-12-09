@@ -1,0 +1,10 @@
+# training + export (Colab or a GPU machine; CPU works for the tiny smoke model)
+torch>=2.3
+transformers>=4.44
+datasets>=2.20
+accelerate>=0.33
+scikit-learn>=1.4
+pandas>=2.0
+onnx>=1.16
+onnxruntime>=1.18
+tokenizers>=0.19

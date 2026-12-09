@@ -1,0 +1,10 @@
+# Lambda runtime deps only (boto3 is already in the Lambda Python runtime).
+# Installed with --no-deps (see scripts/build_lambda.py) so tokenizers does not pull in
+# huggingface_hub; the full dependency list is therefore spelled out here.
+# Keep onnxruntime recent: an ONNX file exported with a new `onnx` needs a runtime that reads its IR version.
+onnxruntime==1.32.0
+tokenizers==0.23.3
+numpy==2.3.5
+flatbuffers==25.9.23
+packaging==25.0
+protobuf==6.33.1

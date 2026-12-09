@@ -1,0 +1,4 @@
+# free local deployment (laptop / Docker): Lambda deps + a web server + Prometheus metrics
+-r requirements.txt
+flask>=3.0
+prometheus-client>=0.20

@@ -1,0 +1,23 @@
+# Free on public GitHub repositories.
+name: ci
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements-dev.txt -r serving/requirements-local.txt
+      - name: Build a tiny offline model and run the whole pipeline
+        run: |
+          python training/make_tiny_model.py
+          python training/finetune.py --csv data/sample_reviews.csv --model artifacts/tiny-base --out artifacts/tiny-ft --epochs 3 --batch-size 16 --lr 1e-3
+          python training/export_onnx.py --model artifacts/tiny-ft --version ci --web-out artifacts/web-ci
+          python src/train.py
+      - run: python -m pytest -q
+      - run: cfn-lint infra/template.yaml

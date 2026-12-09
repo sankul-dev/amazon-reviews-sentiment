@@ -96,6 +96,54 @@ python -m pytest -q
 ```
 
 ## Possible improvements
-- Handle sarcasm and mixed reviews, for example with a transformer model such as DistilBERT.
+- Handle sarcasm and mixed reviews (v2 below moves to DistilBERT, which handles context like "not bad" better).
 - Add a 3-class model (positive / neutral / negative).
 - Containerise with Docker and add a Grafana dashboard on the request logs.
+
+---
+
+## v2: fine-tuned DistilBERT, deployed for free
+
+The TF-IDF model above is the **baseline**. v2 fine-tunes **DistilBERT** on real Amazon reviews (Colab GPU), exports it to **int8-quantized ONNX**, and serves the same model three ways, all **free**:
+
+1. **Live demo on GitHub Pages**: the model runs in the visitor's browser with transformers.js (no server).
+2. **Local API** with **Prometheus + Grafana** monitoring and alert rules.
+3. **AWS Lambda template** (SAM): deploy-ready code only, not deployed (zero-cost rule).
+
+**Tech:** PyTorch · Hugging Face Transformers · ONNX Runtime · transformers.js · Flask · Prometheus · Grafana · Docker · GitHub Actions · AWS SAM · pytest
+
+```
+training/finetune.py           fine-tune (Colab GPU, or CPU smoke run)
+training/export_onnx.py        ONNX + int8 + parity check -> artifacts/model_bundle.zip and web/model/
+training/make_tiny_model.py    tiny offline model for tests/CI
+serving/inference.py           tokenizers + onnxruntime inference (no torch)
+serving/handler.py             request handling, JSON logs, metrics (same code locally and on Lambda)
+serving/local_api.py           Flask server + Prometheus /metrics
+web/index.html                 in-browser demo (GitHub Pages)
+monitoring/                    docker-compose, Prometheus config + alerts, Grafana dashboard
+infra/template.yaml            optional AWS version (not deployed)
+.github/workflows/             CI tests + Pages deploy
+notebooks/train_on_colab.ipynb
+docs/DEPLOY_PLAN.md            free deployment steps, monitoring, design decisions
+```
+
+### API
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/predict` | `{"text": "Broke after a week"}` | `{"sentiment": "negative", "confidence": 0.98, "scores": {...}, "truncated": false, "model_version": "v1", "latency_ms": 41.2}` |
+| POST | `/predict/batch` | `{"texts": ["...", "..."]}` (max 32) | `{"predictions": [...], "model_version": "v1", "latency_ms": ...}` |
+| GET | `/health` | – | `{"status": "UP", "model_version": "v1", "metrics": {...}}` |
+| GET | `/metrics` | – | Prometheus metrics (local API) |
+
+### Test the whole pipeline offline (no GPU, no downloads)
+
+```bash
+pip install -r requirements-dev.txt -r serving/requirements-local.txt
+python training/make_tiny_model.py
+python training/finetune.py --csv data/sample_reviews.csv --model artifacts/tiny-base --out artifacts/tiny-ft --epochs 3 --batch-size 16 --lr 1e-3
+python training/export_onnx.py --model artifacts/tiny-ft --version test --web-out artifacts/web-test
+python src/train.py && python -m pytest -q
+```
+
+Deploying for free: see [docs/DEPLOY_PLAN.md](docs/DEPLOY_PLAN.md).
