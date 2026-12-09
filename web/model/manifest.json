@@ -1,0 +1,23 @@
+{
+  "version": "v1",
+  "created_utc": "2026-12-09T09:46:19+00:00",
+  "base_model": "distilbert-base-uncased",
+  "labels": [
+    "negative",
+    "positive"
+  ],
+  "max_length": 256,
+  "quantized": true,
+  "model_sha256": "585f451008d9dfae239e03f75f7463a94190769e8100f4d4cac2aa258f7cd00e",
+  "parity": {
+    "label_agreement": 1.0,
+    "max_prob_diff": 0.0173
+  },
+  "metrics": {
+    "loss": 0.1396,
+    "accuracy": 0.9508,
+    "f1": 0.9518,
+    "precision": 0.9506,
+    "recall": 0.9529
+  }
+}

@@ -15,7 +15,7 @@ from pathlib import Path
 from datasets import load_dataset
 
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 50_000
-ds = load_dataset("amazon_polarity", split="train").shuffle(seed=42).select(range(n))
+ds = load_dataset("fancyzhx/amazon_polarity", split="train").shuffle(seed=42).select(range(n))
 df = ds.to_pandas()
 df["review_text"] = df["title"].fillna("") + ". " + df["content"].fillna("")
 df["rating"] = df["label"].map({1: 5, 0: 1})

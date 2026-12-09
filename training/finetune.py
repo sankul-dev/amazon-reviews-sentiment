@@ -2,12 +2,12 @@
 Fine-tunes a transformer (default: DistilBERT) for binary review sentiment.
 
 Data sources (pick one):
-    --hf-dataset amazon_polarity      real Amazon reviews from Hugging Face (needs internet)
+    --hf-dataset fancyzhx/amazon_polarity      real Amazon reviews from Hugging Face (needs internet)
     --csv data/amazon_reviews.csv     any CSV with columns review_text, rating (1-5)
 
 Examples:
     # on Google Colab (free T4 GPU, ~15-20 min)
-    python training/finetune.py --hf-dataset amazon_polarity --train-size 40000 --epochs 2
+    python training/finetune.py --hf-dataset fancyzhx/amazon_polarity --train-size 40000 --epochs 2
 
     # quick CPU smoke run on the bundled sample data
     python training/finetune.py --csv data/sample_reviews.csv --model artifacts/tiny-base --epochs 1
@@ -38,7 +38,7 @@ LABEL2ID = {v: k for k, v in ID2LABEL.items()}
 def parse_args():
     p = argparse.ArgumentParser()
     src = p.add_mutually_exclusive_group(required=True)
-    src.add_argument("--hf-dataset", help="Hugging Face dataset name, e.g. amazon_polarity")
+    src.add_argument("--hf-dataset", help="Hugging Face dataset name, e.g. fancyzhx/amazon_polarity")
     src.add_argument("--csv", help="CSV with review_text,rating columns")
     p.add_argument("--model", default="distilbert-base-uncased")
     p.add_argument("--train-size", type=int, default=40_000)
@@ -52,8 +52,12 @@ def parse_args():
     return p.parse_args()
 
 
+DATASET_ALIASES = {"amazon_polarity": "fancyzhx/amazon_polarity"}
+
+
 def load_data(args) -> DatasetDict:
     if args.hf_dataset:
+        args.hf_dataset = DATASET_ALIASES.get(args.hf_dataset, args.hf_dataset)
         # amazon_polarity: label 1 = 4-5 stars, 0 = 1-2 stars (3-star reviews are not included)
         train = load_dataset(args.hf_dataset, split="train").shuffle(seed=args.seed)
         test = load_dataset(args.hf_dataset, split="test").shuffle(seed=args.seed)
