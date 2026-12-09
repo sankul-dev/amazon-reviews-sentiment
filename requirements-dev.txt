@@ -1,0 +1,4 @@
+# everything needed to run all tests locally
+-r requirements.txt
+-r training/requirements.txt
+cfn-lint>=1.0

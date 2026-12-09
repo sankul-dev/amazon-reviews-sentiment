@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon Review Sentiment · DistilBERT in your browser</title>
+<style>
+  :root { --pos:#1e8e3e; --neg:#c5221f; --ink:#1f2328; --mute:#59636e; --line:#d1d9e0; }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; color: var(--ink); max-width: 720px; margin: 40px auto; padding: 0 16px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  p.sub { color: var(--mute); margin: 0 0 20px; }
+  textarea { width: 100%; min-height: 120px; padding: 12px; font: inherit; border: 1px solid var(--line); border-radius: 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 18px; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: #f6f8fa; cursor: pointer; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .label { font-size: 1.3rem; font-weight: 600; }
+  .positive { color: var(--pos); } .negative { color: var(--neg); }
+  .bar { height: 10px; background: #eef1f4; border-radius: 5px; overflow: hidden; margin: 8px 0; }
+  .bar > div { height: 100%; }
+  small, .mute { color: var(--mute); }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: .9rem; }
+  td { padding: 4px 0; border-bottom: 1px solid #eef1f4; }
+  footer { margin-top: 28px; font-size: .85rem; color: var(--mute); }
+</style>
+</head>
+<body>
+<h1>Amazon Review Sentiment</h1>
+<p class="sub">A DistilBERT model fine-tuned on Amazon reviews, quantized to int8 ONNX, running entirely in your browser. Nothing you type leaves this page.</p>
+
+<textarea id="text" placeholder="Paste a product review…">The charger stopped working after two days and support never replied.</textarea>
+<div class="row">
+  <button id="go" class="primary" disabled>Loading model…</button>
+  <button class="ex">Excellent quality, works perfectly and arrived early.</button>
+  <button class="ex">Not bad at all, does the job.</button>
+  <button class="ex">I wanted to love it, but it is not good.</button>
+</div>
+
+<div id="out" class="card" hidden>
+  <div class="label" id="label"></div>
+  <div class="bar"><div id="fill"></div></div>
+  <small id="meta"></small>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <strong>Model card</strong>
+  <table id="card"><tr><td class="mute">Loading…</td></tr></table>
+</div>
+
+<footer>
+  Pipeline: fine-tuned on Colab → ONNX export + int8 quantization → served three ways from one bundle:
+  this static page (transformers.js), a Flask API with Prometheus + Grafana monitoring, and an AWS Lambda template.
+</footer>
+
+<script type="module">
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
+env.allowRemoteModels = false;
+env.allowLocalModels = true;   // browsers default this to false
+// relative path on purpose: transformers.js 4.3 skips its local-file check when this is a full URL
+env.localModelPath = "./";
+
+const $ = (id) => document.getElementById(id);
+const go = $("go");
+
+fetch("model/manifest.json").then(r => r.json()).then(m => {
+  const rows = [["Version", m.version], ["Base model", m.base_model], ["Quantized", m.quantized ? "int8" : "no"],
+                ["Max tokens", m.max_length]];
+  if (m.metrics) for (const k of ["accuracy", "f1", "precision", "recall"])
+    if (m.metrics[k] != null) rows.push([k[0].toUpperCase() + k.slice(1) + " (test set)", (m.metrics[k] * 100).toFixed(1) + "%"]);
+  $("card").innerHTML = rows.map(([k, v]) => `<tr><td class="mute">${k}</td><td>${v}</td></tr>`).join("");
+}).catch(() => { $("card").innerHTML = "<tr><td class='mute'>manifest.json not found</td></tr>"; });
+
+const t0 = performance.now();
+const clf = await pipeline("text-classification", "model", { dtype: "q8" });
+const loadMs = performance.now() - t0;
+go.disabled = false; go.textContent = "Analyse";
+
+async function run() {
+  const text = $("text").value.trim();
+  if (!text) return;
+  go.disabled = true;
+  const s = performance.now();
+  const [top] = await clf(text);
+  const ms = performance.now() - s;
+  const pct = Math.round(top.score * 100);
+  $("out").hidden = false;
+  $("label").textContent = `${top.label.toUpperCase()} · ${pct}%`;
+  $("label").className = "label " + top.label;
+  $("fill").style.width = pct + "%";
+  $("fill").style.background = top.label === "positive" ? "var(--pos)" : "var(--neg)";
+  $("meta").textContent = `inference ${ms.toFixed(0)} ms in your browser · model loaded in ${(loadMs / 1000).toFixed(1)} s`;
+  go.disabled = false;
+}
+go.onclick = run;
+document.querySelectorAll(".ex").forEach(b => b.onclick = () => { $("text").value = b.textContent; run(); });
+</script>
+</body>
+</html>

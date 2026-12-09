@@ -1,0 +1,256 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Amazon review sentiment API: fine-tuned DistilBERT (int8 ONNX) on Lambda behind an
+  API Gateway HTTP API. Model bundles are versioned in S3. Monitoring with CloudWatch
+  structured logs, custom metrics (EMF), X-Ray tracing, alarms and a dashboard.
+
+Parameters:
+  ModelKey:
+    Type: String
+    Default: models/sentiment/v1/model_bundle.zip
+    Description: S3 key of the model bundle zip. Change it to roll out a new model version.
+  AlarmEmail:
+    Type: String
+    Default: ""
+    Description: Optional email for alarm notifications (you must confirm the subscription email).
+  Architecture:
+    Type: String
+    Default: arm64
+    AllowedValues: [arm64, x86_64]
+    Description: Must match the --arch used in scripts/build_lambda.py
+  ThrottleRate:
+    Type: Number
+    Default: 5
+    Description: Max steady requests per second. Keeps cost bounded if the URL leaks.
+  ThrottleBurst:
+    Type: Number
+    Default: 10
+
+Conditions:
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
+
+Globals:
+  Function:
+    Tracing: Active
+
+Resources:
+  # ---------------- model registry ----------------
+  ModelBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain          # keep trained models even if the stack is deleted
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration: {Status: Enabled}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: {NoncurrentDays: 60}
+
+  ModelBucketTlsOnly:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ModelBucket
+      PolicyDocument:
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt ModelBucket.Arn, !Sub "${ModelBucket.Arn}/*"]
+            Condition: {Bool: {aws:SecureTransport: "false"}}
+
+  # ---------------- inference ----------------
+  SentimentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-predict"
+      CodeUri: ../build/lambda
+      Handler: handler.lambda_handler
+      Runtime: python3.12
+      Architectures: [!Ref Architecture]
+      MemorySize: 2048           # more memory = more vCPU = faster transformer inference
+      Timeout: 30
+      EphemeralStorage: {Size: 1024}
+      Environment:
+        Variables:
+          MODEL_BUCKET: !Ref ModelBucket
+          MODEL_KEY: !Ref ModelKey
+          METRICS_NAMESPACE: ReviewSentiment
+          SERVICE_NAME: !Ref AWS::StackName
+          LOW_CONFIDENCE: "0.6"
+      LoggingConfig:
+        LogGroup: !Ref FunctionLogGroup
+      Policies:
+        - S3ReadPolicy: {BucketName: !Ref ModelBucket}
+      Events:
+        Predict:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: POST, Path: /predict}
+        PredictBatch:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: POST, Path: /predict/batch}
+        Health:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: GET, Path: /health}
+
+  FunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-predict"
+      RetentionInDays: 14
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingRateLimit: !Ref ThrottleRate
+        ThrottlingBurstLimit: !Ref ThrottleBurst
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET, POST]
+        AllowHeaders: [Content-Type]
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogs.Arn
+        Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","route":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency","integrationMs":"$context.integrationLatency","error":"$context.integrationErrorMessage"}'
+
+  ApiAccessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/apigateway/${AWS::StackName}"
+      RetentionInDays: 14
+
+  # ---------------- alerting ----------------
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+
+  AlarmEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties:
+      TopicArn: !Ref AlarmTopic
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
+
+  LambdaErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Lambda function errors (crashes, timeouts)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref SentimentFunction}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: API returned 5xx responses
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions: [{Name: ApiId, Value: !Ref Api}, {Name: Stage, Value: $default}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  ModelLatencyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: p95 model inference latency above 500 ms for 15 minutes
+      Namespace: ReviewSentiment
+      MetricName: ModelLatencyMs
+      Dimensions:
+        - {Name: Service, Value: !Ref AWS::StackName}
+        - {Name: ModelVersion, Value: !Select [2, !Split ["/", !Ref ModelKey]]}
+      ExtendedStatistic: p95
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 500
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  LowConfidenceAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: >
+        More than 25% of predictions in an hour had confidence < 0.6. A sign of input drift
+        (new kinds of reviews) or a bad model release.
+      Metrics:
+        - Id: low
+          MetricStat:
+            Metric:
+              Namespace: ReviewSentiment
+              MetricName: LowConfidence
+              Dimensions:
+                - {Name: Service, Value: !Ref AWS::StackName}
+                - {Name: ModelVersion, Value: !Select [2, !Split ["/", !Ref ModelKey]]}
+            Period: 3600
+            Stat: Sum
+          ReturnData: false
+        - Id: total
+          MetricStat:
+            Metric:
+              Namespace: ReviewSentiment
+              MetricName: Predictions
+              Dimensions:
+                - {Name: Service, Value: !Ref AWS::StackName}
+                - {Name: ModelVersion, Value: !Select [2, !Split ["/", !Ref ModelKey]]}
+            Period: 3600
+            Stat: Sum
+          ReturnData: false
+        - Id: ratio
+          Expression: "IF(total >= 20, 100 * low / total, 0)"
+          Label: LowConfidencePercent
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 25
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "${AWS::StackName}"
+      DashboardBody: !Sub
+        - |
+          {"widgets":[
+            {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"Requests and errors","region":"${AWS::Region}","stat":"Sum","period":300,
+              "metrics":[["AWS/ApiGateway","Count","ApiId","${Api}","Stage","$default"],[".","4xx",".",".",".","."],[".","5xx",".",".",".","."],["AWS/Lambda","Errors","FunctionName","${SentimentFunction}"],[".","Throttles",".","."]]}},
+            {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Latency (ms)","region":"${AWS::Region}","period":300,
+              "metrics":[["ReviewSentiment","ModelLatencyMs","Service","${AWS::StackName}","ModelVersion","${Ver}",{"stat":"p50","label":"model p50"}],["...",{"stat":"p95","label":"model p95"}],["AWS/Lambda","Duration","FunctionName","${SentimentFunction}",{"stat":"p95","label":"lambda p95"}],["AWS/ApiGateway","Latency","ApiId","${Api}","Stage","$default",{"stat":"p95","label":"api p95"}]]}},
+            {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"Predictions by sentiment","region":"${AWS::Region}","stat":"Sum","period":3600,"view":"timeSeries","stacked":true,
+              "metrics":[["ReviewSentiment","PositivePredictions","Service","${AWS::StackName}","ModelVersion","${Ver}"],[".","NegativePredictions",".",".",".","."]]}},
+            {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Low-confidence predictions and cold starts","region":"${AWS::Region}","stat":"Sum","period":3600,
+              "metrics":[["ReviewSentiment","LowConfidence","Service","${AWS::StackName}","ModelVersion","${Ver}"],[".","ColdStart",".",".",".","."]]}},
+            {"type":"log","x":0,"y":12,"width":24,"height":6,"properties":{"title":"Recent errors","region":"${AWS::Region}","view":"table",
+              "query":"SOURCE '/aws/lambda/${AWS::StackName}-predict' | filter status >= 400 or event = 'error' | fields @timestamp, route, status, reason, error, request_id | sort @timestamp desc | limit 50"}}
+          ]}
+        - Ver: !Select [2, !Split ["/", !Ref ModelKey]]
+
+Outputs:
+  ApiUrl:
+    Value: !GetAtt Api.ApiEndpoint
+  ModelBucketName:
+    Value: !Ref ModelBucket
+  DashboardUrl:
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${AWS::StackName}"

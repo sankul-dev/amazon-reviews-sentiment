@@ -6,3 +6,6 @@ logs/
 models/*.joblib
 data/amazon_reviews.csv
 .pytest_cache/
+artifacts/
+build/
+.aws-sam/

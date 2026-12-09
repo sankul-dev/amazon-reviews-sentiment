@@ -1,0 +1,25 @@
+# Publishes web/ (the in-browser demo) to GitHub Pages. Free for public repositories.
+# Enable once: repo Settings > Pages > Source: GitHub Actions.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ["web/**"]
+  workflow_dispatch:
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pages, cancel-in-progress: true}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: "${{ steps.deploy.outputs.page_url }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuse to publish the tiny test model
+        run: |
+          test -f web/model/onnx/model_quantized.onnx || { echo "No model in web/model. Run the Colab notebook first."; exit 1; }
+          python3 -c "import json,sys; v=json.load(open('web/model/manifest.json'))['version']; sys.exit(f'manifest version is {v!r}: export the real model' if v in ('test','ci') else 0)"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: web}
+      - id: deploy
+        uses: actions/deploy-pages@v4
