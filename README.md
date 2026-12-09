@@ -1,8 +1,8 @@
 # Amazon Reviews Sentiment Analysis Classifier
 
-A text classification pipeline that reads an Amazon product review and predicts whether it is **positive** or **negative**. The best model is served through a **Flask** web app with a simple web page, a JSON REST API, a health-check endpoint and file logging.
+A text classification pipeline that reads an Amazon product review and predicts whether it is **positive** or **negative**. The best model is served through a **ONNX** web app with a simple web page, a JSON REST API, a health-check endpoint and file logging.
 
-**Tech:** Python · scikit-learn · NLP (TF-IDF) · Flask · pandas · pytest
+**Tech:** Python · DistilBERT · NLP (TF-IDF) · ONNX · pandas · pytest
 
 ---
 
