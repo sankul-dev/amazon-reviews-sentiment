@@ -147,3 +147,17 @@ python src/train.py && python -m pytest -q
 ```
 
 Deploying for free: see [docs/DEPLOY_PLAN.md](docs/DEPLOY_PLAN.md).
+
+## Results: API response analysis and live monitoring
+
+I sent 20 hand-written reviews, from easy to tricky, to the running API using `scripts/analyze_responses.py`. **17/20 were correct**, with a median server-side latency of 13.9 ms. The model handles negation, mixed reviews, very short reviews and comparisons well. It gets **sarcasm** wrong, and with high confidence, which is the clearest next thing to improve with more training data. Full table: [docs/response_analysis.md](docs/response_analysis.md) (raw data: [JSON](docs/response_analysis.json)).
+
+![API response analysis](docs/screenshots/response_analysis.png)
+
+Grafana dashboard under live traffic from `scripts/load_test.py` (4 requests/s), running on the local Docker monitoring stack:
+
+![Grafana dashboard](docs/screenshots/grafana_dashboard.png)
+
+| Prometheus: scrape target up | Prometheus: 5 alert rules loaded |
+|---|---|
+| ![Prometheus targets](docs/screenshots/prometheus_targets.png) | ![Prometheus alerts](docs/screenshots/prometheus_alerts.png) |
