@@ -112,6 +112,21 @@ The TF-IDF model above is the **baseline**. v2 fine-tunes **DistilBERT** on real
 
 **Tech:** PyTorch · Hugging Face Transformers · ONNX Runtime · transformers.js · Flask · Prometheus · Grafana · Docker · GitHub Actions · AWS SAM · pytest
 
+### Results at a glance
+
+| | |
+|---|---|
+| Test accuracy / F1 (5,000 reviews) | **0.951 / 0.952** |
+| Hand-written tricky reviews | 17/20 (fails on sarcasm) |
+| API latency (CPU) | median 14 ms, p95 ~23 ms |
+
+![Live demo](docs/screenshots/demo-negative.jpg)
+
+![Grafana dashboard](docs/screenshots/grafana-dashboard.jpg)
+
+Full analysis, error cases and more screenshots: [docs/RESULTS.md](docs/RESULTS.md).
+Live demo: https://sankul-dev.github.io/amazon-reviews-sentiment/
+
 ```
 training/finetune.py           fine-tune (Colab GPU, or CPU smoke run)
 training/export_onnx.py        ONNX + int8 + parity check -> artifacts/model_bundle.zip and web/model/
